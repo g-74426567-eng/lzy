@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <title>汉字英雄 - 终极视听版</title>
+    
+    <script src="https://cdn.jsdelivr.net/npm/hanzi-writer@3.5/dist/hanzi-writer.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&family=Noto+Sans+SC:wght@500;900&display=swap');
+
+        :root {
+            --bg-dark: #0f172a;
+            --card-glass: rgba(30, 41, 59, 0.85);
+            --primary: #3b82f6;
+            --accent: #f59e0b;
+            --success: #10b981;
+            --danger: #ef4444;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none; 
+            -webkit-tap-highlight-color: transparent; 
+            -webkit-touch-callout: none; 
+        }
+
+        body {
+            margin: 0; padding: 0;
+            background-color: var(--bg-dark);
+            background-image: radial-gradient(circle at 50% 10%, #1e293b 0%, #020617 100%);
+            color: #f8fafc;
+            font-family: 'Noto Sans SC', sans-serif;
+            display: flex; flex-direction: column; align-items: center;
+            min-height: 100dvh; 
+            overflow: hidden; 
+        }
+
+        /* 🌟 禅意加载动画 */
+        #preloader {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100dvh;
+            background: radial-gradient(circle at center, #1e293b 0%, #020617 100%);
+            z-index: 9999; display: flex; flex-direction: column; justify-content: center; align-items: center;
+            transition: opacity 0.6s ease;
+        }
+
+        .zen-circle {
+            position: relative; width: 140px; height: 140px; display: flex; justify-content: center; align-items: center; margin-bottom: 30px;
+        }
+        
+        .zen-ring { position: absolute; border-radius: 50%; border: 2px solid transparent; animation: zen-spin linear infinite; }
+        .zen-ring:nth-child(1) { width: 100%; height: 100%; border-top: 4px solid var(--accent); border-right: 4px solid var(--primary); animation-duration: 2s; }
+        .zen-ring:nth-child(2) { width: 80%; height: 80%; border-bottom: 4px solid var(--success); border-left: 4px solid var(--danger); animation-direction: reverse; animation-duration: 2.5s; }
+        .zen-ring:nth-child(3) { width: 60%; height: 60%; border-top: 3px solid #fff; border-bottom: 3px solid #fff; animation-duration: 1.5s; }
+        .zen-core { font-family: 'ZCOOL KuaiLe'; font-size: 2.5rem; color: var(--accent); animation: zen-breathe 1.5s ease-in-out infinite alternate; }
+
+        @keyframes zen-spin { 100% { transform: rotate(360deg); } }
+        @keyframes zen-breathe { 0% { transform: scale(0.8); opacity: 0.7; text-shadow: 0 0 10px rgba(245, 158, 11, 0.5); } 100% { transform: scale(1.1); opacity: 1; text-shadow: 0 0 30px rgba(245, 158, 11, 1); } }
+
+        .loader-text-box { height: 30px; overflow: hidden; margin-bottom: 15px; }
+        .loader-flavor-text { color: #94a3b8; font-size: 1.1rem; letter-spacing: 2px; animation: fadeInUp 0.5s; }
+        @keyframes fadeInUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        .energy-bar-bg { width: 75%; max-width: 300px; height: 8px; background: rgba(255,255,255,0.1); border-radius: 4px; overflow: hidden; box-shadow: inset 0 2px 4px rgba(0,0,0,0.5); }
+        .energy-bar-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--primary), var(--accent), var(--success)); transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1); box-shadow: 0 0 10px var(--accent); }
+        #start-btn-container { display: none; margin-top: 40px; animation: popIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+
+        /* 📱 移动端主界面 UI */
+        .top-bar {
+            width: 100%; padding: env(safe-area-inset-top, 15px) 20px 10px 20px;
+            background: rgba(15, 23, 42, 0.95); backdrop-filter: blur(10px);
+            display: flex; align-items: center; gap: 15px; box-shadow: 0 4px 15px rgba(0,0,0,0.5); z-index: 100;
+        }
+        .score-badge { font-family: 'ZCOOL KuaiLe'; font-size: 1.3rem; color: var(--accent); min-width: 60px; }
+        .progress-track { flex: 1; height: 8px; background: #334155; border-radius: 4px; overflow: hidden; }
+        .progress-bar { height: 100%; width: 0%; background: linear-gradient(90deg, var(--primary), var(--success)); transition: width 0.4s ease-out; }
+
+        .stage { width: 100%; max-width: 500px; padding: 15px; flex: 1; display: flex; flex-direction: column; justify-content: center; }
+
+        .card {
+            background: var(--card-glass); border-radius: 24px; padding: 25px 20px;
+            text-align: center; border: 1px solid rgba(255,255,255,0.05); box-shadow: 0 20px 40px rgba(0,0,0,0.6);
+            display: none; animation: slideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1); backdrop-filter: blur(12px); width: 100%;
+        }
+        .card.active { display: block; }
+
+        @keyframes slideUp { from { opacity: 0; transform: translateY(30px) scale(0.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
+        @keyframes popIn { from { transform: scale(0); } to { transform: scale(1); } }
+
+        h2 { font-family: 'ZCOOL KuaiLe'; color: var(--primary); margin: 0 0 15px 0; font-size: clamp(1.8rem, 6vw, 2.2rem); text-shadow: 0 2px 4px rgba(0,0,0,0.5); }
+        
+        .visual-img { width: 100%; height: 160px; object-fit: contain; filter: drop-shadow(0 10px 15px rgba(0,0,0,0.5)); margin: 5px 0 15px 0; }
+        
+        .char-display {
+            font-size: clamp(5rem, 25vw, 7rem); font-weight: 900; line-height: 1.1;
+            background: linear-gradient(180deg, #ffffff 0%, #cbd5e1 100%);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+            filter: drop-shadow(0 5px 10px rgba(0,0,0,0.5));
+        }
+
+        .pinyin { font-size: 2rem; color: var(--accent); font-family: 'ZCOOL KuaiLe'; margin-bottom: 10px; }
+
+        .btn {
+            background: linear-gradient(135deg, var(--primary), #2563eb); color: white; border: none;
+            width: 100%; padding: 18px; font-size: 1.3rem; border-radius: 16px; font-weight: bold; font-family: 'Noto Sans SC';
+            margin-top: 15px; box-shadow: 0 6px 0 #1e40af; transition: 0.1s; cursor: pointer;
+        }
+        .btn:active { transform: translateY(6px); box-shadow: 0 0 0 #1e40af; }
+        .btn-outline { background: transparent; border: 2px solid var(--danger); box-shadow: none; color: var(--danger); margin-top: 25px; padding: 12px; font-size: 1.1rem; }
+        .btn-outline:active { transform: scale(0.95); background: rgba(239, 68, 68, 0.1); }
+
+        .mic-wrapper {
+            width: 110px; height: 110px; background: #1e293b; border-radius: 50%;
+            margin: 15px auto; display: flex; justify-content: center; align-items: center;
+            font-size: 3.5rem; border: 4px solid var(--primary); box-shadow: 0 0 20px rgba(59,130,246,0.4);
+            transition: 0.2s; cursor: pointer;
+        }
+        .mic-wrapper.listening { border-color: var(--danger); animation: pulseRed 1s infinite alternate; background: #450a0a; }
+        @keyframes pulseRed { from { box-shadow: 0 0 10px var(--danger); transform: scale(1); } to { box-shadow: 0 0 40px var(--danger); transform: scale(1.05); } }
+
+        .grid-6 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; margin-top: 15px; }
+        .option-box {
+            background: rgba(255,255,255,0.08); border: 2px solid rgba(255,255,255,0.15); border-radius: 16px;
+            height: 80px; display: flex; justify-content: center; align-items: center;
+            font-size: 2.2rem; font-weight: bold; transition: 0.1s; cursor: pointer;
+        }
+        .option-box:active { background: rgba(255,255,255,0.2); transform: scale(0.95); }
+        .option-box.correct { background: var(--success); border-color: var(--success); color: white; box-shadow: 0 0 20px rgba(16, 185, 129, 0.5); }
+        .option-box.wrong { background: var(--danger); border-color: var(--danger); color: white; animation: shake 0.4s; }
+        @keyframes shake { 0%, 100% {transform: translateX(0);} 25% {transform: translateX(-8px);} 75% {transform: translateX(8px);} }
+
+        #writer-container { background: #fff; border-radius: 20px; margin: 10px auto; box-shadow: inset 0 0 15px rgba(0,0,0,0.1); touch-action: none; }
+
+        /* 🏆 胜利结算 */
+        #victory-layer {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100dvh;
+            background: rgba(0,0,0,0.95); z-index: 2000;
+            display: none; flex-direction: column; justify-content: center; align-items: center;
+        }
+        
+        /* 💔 失败沉浸式弹窗 (替换原生的丑陋 alert) */
+        #fail-layer {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100dvh;
+            background: rgba(15, 23, 42, 0.96); z-index: 3000;
+            display: none; flex-direction: column; justify-content: center; align-items: center;
+            backdrop-filter: blur(10px);
+        }
+        #fail-layer .fail-icon { font-size: 6rem; animation: shake 0.5s; margin-bottom: 20px; }
+        #fail-layer h1 { font-family: 'ZCOOL KuaiLe'; color: var(--danger); font-size: 3rem; margin: 0 0 10px 0; text-shadow: 0 0 20px rgba(239, 68, 68, 0.5); }
+        #fail-layer p { color: #cbd5e1; font-size: 1.2rem; margin-bottom: 30px; }
+
+    </style>
+</head>
+<body>
+
+    <!-- 🌌 禅意预加载动画 -->
+    <div id="preloader">
+        <div class="zen-circle">
+            <div class="zen-ring"></div>
+            <div class="zen-ring"></div>
+            <div class="zen-ring"></div>
+            <div class="zen-core">字</div>
+        </div>
+        <div class="loader-text-box"><div id="loader-flavor" class="loader-flavor-text">凝聚天地灵气中...</div></div>
+        <div class="energy-bar-bg"><div id="loader-fill" class="energy-bar-fill"></div></div>
+        <div id="loader-count" style="color: #64748b; font-size: 0.9rem; margin-top: 10px; font-family: monospace;">0 / 39</div>
+        <div id="start-btn-container">
+            <button class="btn" style="background: linear-gradient(135deg, var(--success), #047857); box-shadow: 0 6px 0 #064e3b; padding: 18px 50px; font-size: 1.5rem;" onclick="game.initAndStart()">开启试炼 ⚡</button>
+        </div>
+    </div>
+
+    <!-- 🌟 顶部状态栏 -->
+    <div class="top-bar">
+        <div class="score-badge">🏆 <span id="score-val">0</span></div>
+        <div class="progress-track"><div class="progress-bar" id="progress-val"></div></div>
+        <div id="stage-info" style="font-size: 0.85rem; color: #94a3b8; white-space: nowrap; font-weight: bold;">准备</div>
+    </div>
+
+    <!-- 🎭 互动舞台 -->
+    <div class="stage">
+        
+        <!-- 1. 视觉展示 (Learn) -->
+        <div id="view-learn" class="card">
+            <h2>👀 凝神静气 • 观字</h2>
+            <img id="learn-img" class="visual-img" src="">
+            <div id="learn-char" class="char-display" onclick="game.playAudio()"></div>
+            <div id="learn-pinyin" class="pinyin"></div>
+            <button class="btn" onclick="game.nextPhase()">铭记于心 ➡️</button>
+        </div>
+
+        <!-- 2. 语音跟读 (Speak) -->
+        <div id="view-speak" class="card">
+            <h2>🗣️ 吐故纳新 • 诵读</h2>
+            <img id="speak-img" class="visual-img" style="height: 120px;" src="">
+            <div id="speak-char" class="char-display" style="font-size: clamp(3.5rem, 18vw, 5rem);"></div>
+            <div style="color: #94a3b8; font-size: 1rem; margin-top: 5px;">点击麦克风，大声读出此字！</div>
+            <div class="mic-wrapper" id="mic-btn" onclick="game.toggleMic()"><div>🎤</div></div>
+            <div id="speak-msg" style="height: 24px; font-weight: bold; color: var(--accent); font-size: 1.1rem;"></div>
+            <button class="btn btn-outline" onclick="game.nextPhase()">⏭️ 环境嘈杂？点击跳过此关</button>
+        </div>
+
+        <!-- 3. 描红 (Trace) -->
+        <div id="view-trace" class="card">
+            <h2>✍️ 挥毫泼墨 • 临摹</h2>
+            <div style="color: #94a3b8; margin-bottom: 10px; font-size: 1rem;">请按正确笔顺书写</div>
+            <div id="writer-container"></div>
+            <button class="btn btn-outline" style="display:none;" id="skip-trace-btn" onclick="game.nextPhase()">⏭️ 跳过书写</button>
+        </div>
+
+        <!-- 4. 看图识字 (Visual MCQ) -->
+        <div id="view-mcq-visual" class="card">
+            <h2>👁️ 火眼金睛 • 辨形</h2>
+            <div style="margin-bottom: 10px; font-size: 1rem; color: #94a3b8;">根据画面，选出真身</div>
+            <img id="mcq-v-img" class="visual-img" style="height: 140px; margin-bottom: 15px;" src="">
+            <div class="grid-6" id="grid-v"></div>
+        </div>
+
+        <!-- 5. 听音识字 (Audio MCQ) -->
+        <div id="view-mcq-audio" class="card">
+            <h2>👂 听风辨器 • 听音</h2>
+            <div class="mic-wrapper" style="border-color: var(--accent); color: var(--accent); background: rgba(245, 158, 11, 0.1);" onclick="game.playAudio()">🔊</div>
+            <div style="color: #94a3b8; font-size: 1rem; margin-bottom: 20px;">点击喇叭重听，找出对应的字</div>
+            <div class="grid-6" id="grid-a"></div>
+        </div>
+
+        <!-- 6. 终极考试 -->
+        <div id="view-exam" class="card">
+            <h2 style="color: var(--danger); font-size: 2.5rem; text-shadow: 0 0 15px rgba(239,68,68,0.5);">🔥 终极试炼 🔥</h2>
+            <div style="display: flex; justify-content: space-between; color: #cbd5e1; font-size: 1.1rem; margin-bottom: 15px; padding: 0 10px;">
+                <span>连斩: <b id="exam-score" style="color: var(--success); font-size: 1.4rem;">0</b></span>
+                <span>进度: <b id="exam-progress">1</b> / 78</span>
+            </div>
+            <div id="exam-prompt" style="min-height: 140px; display: flex; flex-direction: column; align-items: center; justify-content: center;"></div>
+            <div class="grid-6" id="grid-exam"></div>
+        </div>
+    </div>
+
+    <!-- 🏆 胜利结算 -->
+    <div id="victory-layer">
+        <div style="font-size: 7rem; animation: popIn 1s infinite alternate;">🏆</div>
+        <h1 style="font-family: 'ZCOOL KuaiLe'; color: #fbbf24; font-size: 3.5rem; margin: 15px 0; text-shadow: 0 0 20px #b45309;">登峰造极!</h1>
+        <p style="color: #f8fafc; font-size: 1.3rem; letter-spacing: 2px;">恭喜通过全部 78 重考验</p>
+        <button class="btn" style="width: 70%; margin-top: 30px; background: var(--accent); box-shadow: 0 6px 0 #b45309; color: black;" onclick="location.reload()">再战一回 🔄</button>
+    </div>
+
+    <!-- 💔 失败界面 (取代 alert) -->
+    <div id="fail-layer">
+        <div class="fail-icon">☠️</div>
+        <h1>试炼失败</h1>
+        <p>真金不怕火炼，大侠请重头再来！</p>
+        <button class="btn" style="width: 60%; background: var(--danger); box-shadow: 0 6px 0 #991b1b;" onclick="location.reload()">重新挑战</button>
+    </div>
+
+    <script>
+        // ==========================================
+        // 数据字典 (精选 39 词库)
+        // ==========================================
+        const dictionary =[
+            { char: "天", pinyin: "tiān", img: "https://i.postimg.cc/sx9xsgYN/sky.png" }, { char: "云", pinyin: "yún", img: "https://i.postimg.cc/Dwz03F85/cloud.png" },
+            { char: "雨", pinyin: "yǔ", img: "https://i.postimg.cc/yNM8RZnf/rain.png" }, { char: "日", pinyin: "rì", img: "https://i.postimg.cc/DZ370Kwn/sun.png" },
+            { char: "月", pinyin: "yuè", img: "https://i.postimg.cc/bJ0p2FZH/moon.png" }, { char: "水", pinyin: "shuǐ", img: "https://i.postimg.cc/Jztrdq2g/water.png" },
+            { char: "火", pinyin: "huǒ", img: "https://i.postimg.cc/SsbmRpN3/fire.png" }, { char: "冰", pinyin: "bīng", img: "https://i.postimg.cc/sDs1K5yz/ice.png" },
+            { char: "山", pinyin: "shān", img: "https://i.postimg.cc/gJym6BxL/mountain.png" }, { char: "石", pinyin: "shí", img: "https://i.postimg.cc/nzqcGhPZ/stone.png" },
+            { char: "土", pinyin: "tǔ", img: "https://i.postimg.cc/Vv1sGcy8/soil.png" }, { char: "田", pinyin: "tián", img: "https://i.postimg.cc/hjVP1t5b/field.png" },
+            { char: "鸟", pinyin: "niǎo", img: "https://i.postimg.cc/hjXVDThK/bird.png" }, { char: "飞", pinyin: "fēi", img: "https://i.postimg.cc/Kj9fqxKZ/fly.png" },
+            { char: "虫", pinyin: "chóng", img: "https://i.postimg.cc/sxZx8JxC/insect.png" }, { char: "鱼", pinyin: "yú", img: "https://i.postimg.cc/YqYfL6RB/fish.png" },
+            { char: "牛", pinyin: "niú", img: "https://i.postimg.cc/fbr0ry5N/cow.png" }, { char: "羊", pinyin: "yáng", img: "https://i.postimg.cc/gjRRRpvf/sheep.png" },
+            { char: "马", pinyin: "mǎ", img: "https://i.postimg.cc/B6RHXb1D/horse.png" }, { char: "羽", pinyin: "yǔ", img: "https://i.postimg.cc/hv7vw0vb/feather.png" },
+            { char: "子", pinyin: "zǐ", img: "https://i.postimg.cc/9fJDqMs9/child.png" }, { char: "女", pinyin: "nǚ", img: "https://i.postimg.cc/PJ8JcMJt/woman.png" },
+            { char: "心", pinyin: "xīn", img: "https://i.postimg.cc/jdL4qVwN/heart.png" }, { char: "手", pinyin: "shǒu", img: "https://i.postimg.cc/G2msMYvp/hand.png" },
+            { char: "口", pinyin: "kǒu", img: "https://i.postimg.cc/zfjgSpbP/mouth.png" }, { char: "耳", pinyin: "ěr", img: "https://i.postimg.cc/vmMnVCBN/ear.png" },
+            { char: "牙", pinyin: "yá", img: "https://i.postimg.cc/4N7pkzqK/teeth.png" }, { char: "坐", pinyin: "zuò", img: "https://i.postimg.cc/dQn5tm5g/sit.png" },
+            { char: "衣", pinyin: "yī", img: "https://i.postimg.cc/wBJW6CrQ/clothing.png" }, { char: "伞", pinyin: "sǎn", img: "https://i.postimg.cc/sfKTD9Tn/umbrella.png" },
+            { char: "刀", pinyin: "dāo", img: "https://i.postimg.cc/QNSfxkfy/knife.png" }, { char: "门", pinyin: "mén", img: "https://i.postimg.cc/gknHc9XV/door.png" },
+            { char: "车", pinyin: "chē", img: "https://i.postimg.cc/Yqhz2cGW/car.png" }, { char: "肉", pinyin: "ròu", img: "https://i.postimg.cc/Fs7VFtdb/meat.png" },
+            { char: "饭", pinyin: "fàn", img: "https://i.postimg.cc/76JT84Qk/rice.png" }, { char: "竹", pinyin: "zhú", img: "https://i.postimg.cc/nV7Q3HD4/bamboo.png" },
+            { char: "木", pinyin: "mù", img: "https://i.postimg.cc/NFwF3HHp/wood.png" }, { char: "林", pinyin: "lín", img: "https://i.postimg.cc/v8WcW0Ry/woods.png" },
+            { char: "瓜", pinyin: "guā", img: "https://i.postimg.cc/NjbXRpr3/melon.png" }
+        ];
+
+        // ==========================================
+        // 预加载控制
+        // ==========================================
+        const flavorTexts =["凝聚真气中...", "打通任督二脉...", "洗刷画卷...", "唤醒远古汉字...", "研墨展纸...", "引天地灵气..."];
+        let loadedCount = 0;
+        const total = dictionary.length;
+        
+        let flavorInterval = setInterval(() => {
+            const el = document.getElementById('loader-flavor');
+            el.style.animation = 'none';
+            el.offsetHeight;
+            el.style.animation = 'fadeInUp 0.5s';
+            el.innerText = flavorTexts[Math.floor(Math.random() * flavorTexts.length)];
+        }, 2000);
+
+        window.onload = () => {
+            dictionary.forEach(d => {
+                const img = new Image();
+                img.onload = img.onerror = () => {
+                    loadedCount++;
+                    let pct = Math.floor((loadedCount / total) * 100);
+                    document.getElementById('loader-fill').style.width = pct + '%';
+                    document.getElementById('loader-count').innerText = `${loadedCount} / ${total}`;
+                    
+                    if(loadedCount === total) {
+                        clearInterval(flavorInterval);
+                        document.getElementById('loader-flavor').innerText = "灵气充盈，大阵已成！";
+                        document.getElementById('loader-flavor').style.color = "var(--success)";
+                        setTimeout(() => {
+                            document.querySelector('.energy-bar-bg').style.display = 'none';
+                            document.getElementById('loader-count').style.display = 'none';
+                            document.getElementById('start-btn-container').style.display = 'block';
+                        }, 500);
+                    }
+                };
+                img.src = d.img;
+            });
+        };
+
+        // ==========================================
+        // 音效引擎
+        // ==========================================
+        const AudioSys = {
+            ctx: null,
+            init: function() {
+                if (!this.ctx) {
+                    this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+                    const osc = this.ctx.createOscillator();
+                    osc.connect(this.ctx.destination);
+                    osc.start(0); osc.stop(0.01);
+                }
+                if (this.ctx.state === 'suspended') this.ctx.resume();
+            },
+            play: function(f, t, d, v=0.1) {
+                if(!this.ctx) return;
+                const osc = this.ctx.createOscillator(), gain = this.ctx.createGain();
+                osc.type = t; osc.frequency.setValueAtTime(f, this.ctx.currentTime);
+                gain.gain.setValueAtTime(v, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + d);
+                osc.connect(gain); gain.connect(this.ctx.destination);
+                osc.start(); osc.stop(this.ctx.currentTime + d);
+            },
+            click: function() { this.play(600, 'sine', 0.1); },
+            success: function() { this.play(523, 'triangle', 0.1, 0.2); setTimeout(()=>this.play(659, 'triangle', 0.1, 0.2),100); setTimeout(()=>this.play(783, 'triangle', 0.3, 0.2),200); },
+            error: function() { this.play(150, 'sawtooth', 0.2, 0.3); setTimeout(()=>this.play(100, 'sawtooth', 0.3, 0.3),150); },
+            vibrate: function(ms) { if(navigator.vibrate) navigator.vibrate(ms); }
+        };
+
+        // ==========================================
+        // 游戏核心
+        // ==========================================
+        const game = {
+            idx: 0, step: 1, score: 0,
+            recognition: null, writerObj: null,
+            isExam: false, examQueue:[], examIdx: 0, examScore: 0, speakFails: 0,
+
+            initAndStart: function() {
+                AudioSys.init();
+                this.initSpeech();
+                if('speechSynthesis' in window) window.speechSynthesis.speak(new SpeechSynthesisUtterance(''));
+                
+                document.getElementById('preloader').style.opacity = '0';
+                setTimeout(() => {
+                    document.getElementById('preloader').style.display = 'none';
+                    this.idx = 0; this.step = 1; this.score = 0; this.isExam = false;
+                    this.loadLevel();
+                    AudioSys.click();
+                }, 600);
+            },
+
+            updateUI: function() {
+                document.getElementById('score-val').innerText = this.score;
+                let pct = 0;
+                if (this.isExam) {
+                    pct = (this.examIdx / 78) * 100;
+                    document.getElementById('stage-info').innerText = `🔥 绝境试炼 ${this.examIdx}/78`;
+                } else {
+                    pct = (((this.idx * 5) + (this.step - 1)) / (dictionary.length * 5)) * 100;
+                    document.getElementById('stage-info').innerText = `修炼中: 第 ${this.idx+1} 字`;
+                }
+                document.getElementById('progress-val').style.width = pct + '%';
+            },
+
+            switchView: function(id) {
+                document.querySelectorAll('.card').forEach(c => c.classList.remove('active'));
+                document.getElementById(id).classList.add('active');
+            },
+
+            playAudio: function() {
+                let char = this.isExam ? this.examQueue[this.examIdx].data.char : dictionary[this.idx].char;
+                window.speechSynthesis.cancel();
+                let u = new SpeechSynthesisUtterance(char);
+                u.lang = 'zh-CN'; u.rate = 0.8;
+                window.speechSynthesis.speak(u);
+            },
+
+            loadLevel: function() {
+                this.updateUI();
+                if (this.idx >= dictionary.length) { this.startExam(); return; }
+                const d = dictionary[this.idx];
+
+                if (this.step === 1) { 
+                    this.switchView('view-learn');
+                    document.getElementById('learn-img').src = d.img;
+                    document.getElementById('learn-char').innerText = d.char;
+                    document.getElementById('learn-pinyin').innerText = d.pinyin;
+                    setTimeout(() => this.playAudio(), 500);
+                } 
+                else if (this.step === 2) { 
+                    this.switchView('view-speak');
+                    document.getElementById('speak-img').src = d.img;
+                    document.getElementById('speak-char').innerText = d.char;
+                    document.getElementById('speak-msg').innerText = "";
+                    this.speakFails = 0;
+                } 
+                else if (this.step === 3) { 
+                    this.switchView('view-trace');
+                    const container = document.getElementById('writer-container');
+                    container.innerHTML = '';
+                    
+                    let side = Math.min(window.innerWidth * 0.75, 260);
+                    container.style.width = side + "px"; container.style.height = side + "px";
+
+                    try {
+                        this.writerObj = HanziWriter.create('writer-container', d.char, {
+                            width: side, height: side, padding: 15,
+                            strokeColor: '#0f172a', radicalColor: '#3b82f6', showOutline: true
+                        });
+                        this.writerObj.quiz({
+                            onComplete: () => {
+                                AudioSys.success();
+                                confetti({ particleCount: 50, origin: { y: 0.6 } });
+                                this.score += 15;
+                                setTimeout(() => this.nextPhase(), 800);
+                            }
+                        });
+                    } catch(e) { document.getElementById('skip-trace-btn').style.display = 'block'; }
+                }
+                else if (this.step === 4) { 
+                    this.switchView('view-mcq-visual');
+                    document.getElementById('mcq-v-img').src = d.img;
+                    this.setupMCQ('grid-v', d);
+                }
+                else if (this.step === 5) { 
+                    this.switchView('view-mcq-audio');
+                    this.setupMCQ('grid-a', d);
+                    setTimeout(() => this.playAudio(), 500);
+                }
+            },
+
+            nextPhase: function() {
+                AudioSys.click();
+                this.step++;
+                if (this.step > 5) { this.step = 1; this.idx++; }
+                this.loadLevel();
+            },
+
+            // --- 语音识别 ---
+            initSpeech: function() {
+                const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+                if (SR) {
+                    this.recognition = new SR();
+                    this.recognition.lang = 'zh-CN';
+                    this.recognition.continuous = false;
+                    this.recognition.onresult = (e) => this.checkSpeech(e.results[0][0].transcript);
+                    this.recognition.onerror = (e) => {
+                        document.getElementById('mic-btn').classList.remove('listening');
+                        let msg = "未听清，请重试";
+                        if(e.error === 'not-allowed') msg = "⚠️ 无麦克风权限或缺少 HTTPS！";
+                        if(e.error === 'network') msg = "⚠️ 需连接网络！";
+                        document.getElementById('speak-msg').innerText = msg;
+                        document.getElementById('speak-msg').style.color = "var(--danger)";
+                        AudioSys.error();
+                    };
+                    this.recognition.onend = () => document.getElementById('mic-btn').classList.remove('listening');
+                }
+            },
+            toggleMic: function() {
+                if (!this.recognition) { 
+                    alert("⚠️ 您的浏览器不支持语音识别。请点击跳过按钮继续。"); 
+                    return; 
+                }
+                try {
+                    this.recognition.start();
+                    document.getElementById('mic-btn').classList.add('listening');
+                    document.getElementById('speak-msg').innerText = "聆听中...";
+                    document.getElementById('speak-msg').style.color = "var(--primary)";
+                } catch(e) { this.recognition.stop(); }
+            },
+            checkSpeech: function(txt) {
+                const target = dictionary[this.idx].char;
+                if (txt.includes(target)) {
+                    AudioSys.success();
+                    document.getElementById('speak-msg').innerText = "天籁之音！";
+                    document.getElementById('speak-msg').style.color = "var(--success)";
+                    confetti({ particleCount: 30, origin: { y: 0.6 } });
+                    this.score += 15;
+                    setTimeout(() => this.nextPhase(), 1000);
+                } else {
+                    AudioSys.error(); AudioSys.vibrate(200);
+                    document.getElementById('speak-msg').innerText = `听到: ${txt}`;
+                    document.getElementById('speak-msg').style.color = "var(--danger)";
+                }
+            },
+
+            // --- 智能同音字屏蔽选择题生成 (The Homophone Fix) ---
+            setupMCQ: function(gridId, correctData) {
+                const grid = document.getElementById(gridId);
+                grid.innerHTML = "";
+                let opts =[correctData];
+                
+                // 彻底解决“雨/羽”、“十/石”等同音字引发的不公平问题
+                while(opts.length < 6) {
+                    let r = dictionary[Math.floor(Math.random() * dictionary.length)];
+                    let isDuplicate = opts.some(o => o.char === r.char);
+                    let isHomophone = opts.some(o => o.pinyin === r.pinyin); // 核心修复：检查拼音是否完全相同
+
+                    if(!isDuplicate && !isHomophone) {
+                        opts.push(r);
+                    }
+                }
+                opts.sort(() => Math.random() - 0.5);
+
+                opts.forEach(o => {
+                    let div = document.createElement('div');
+                    div.className = 'option-box';
+                    div.innerText = o.char;
+                    
+                    div.onclick = () => {
+                        const all = document.querySelectorAll(`#${gridId} .option-box`);
+                        all.forEach(el => el.style.pointerEvents = 'none'); // 锁定防连点
+
+                        if (o.char === correctData.char) {
+                            div.classList.add('correct');
+                            AudioSys.success();
+                            if(!this.isExam) this.score += 10;
+                            confetti({ particleCount: 20, spread: 30, origin: { y: 0.7 } });
+                            
+                            setTimeout(() => {
+                                if(this.isExam) { this.examScore++; this.examIdx++; this.nextExamQ(); }
+                                else this.nextPhase();
+                            }, 800);
+                        } else {
+                            div.classList.add('wrong');
+                            AudioSys.error(); AudioSys.vibrate(300);
+                            all.forEach(el => { if(el.innerText === correctData.char) el.classList.add('correct'); });
+                            
+                            setTimeout(() => {
+                                if(this.isExam) {
+                                    // Veridical Fix: 使用沉浸式失败界面取代原生 alert
+                                    document.getElementById('fail-layer').style.display = 'flex';
+                                    AudioSys.play(100, 'sawtooth', 0.5, 0.3); 
+                                } else {
+                                    this.nextPhase();
+                                }
+                            }, 1500);
+                        }
+                    };
+                    grid.appendChild(div);
+                });
+            },
+
+            // --- 终极试炼 ---
+            startExam: function() {
+                this.isExam = true; this.examIdx = 0; this.examScore = 0;
+                this.switchView('view-exam');
+                
+                this.examQueue =[];
+                dictionary.forEach(d => {
+                    this.examQueue.push({ type: 'visual', data: d });
+                    this.examQueue.push({ type: 'audio', data: d });
+                });
+                this.examQueue.sort(() => Math.random() - 0.5);
+                this.nextExamQ();
+            },
+            
+            nextExamQ: function() {
+                if (this.examIdx >= this.examQueue.length) {
+                    document.getElementById('victory-layer').style.display = 'flex';
+                    setInterval(() => confetti({ origin: { x: Math.random(), y: Math.random()-0.2 } }), 400);
+                    AudioSys.play(523, 'square', 0.5, 0.2);
+                    setTimeout(()=>AudioSys.play(659, 'square', 0.5, 0.2), 300);
+                    setTimeout(()=>AudioSys.play(1046, 'square', 1.5, 0.2), 600);
+                    return;
+                }
+                
+                this.updateUI();
+                document.getElementById('exam-score').innerText = this.examScore;
+                document.getElementById('exam-progress').innerText = this.examIdx + 1;
+
+                const prompt = document.getElementById('exam-prompt');
+                prompt.innerHTML = "";
+
+                const q = this.examQueue[this.examIdx];
+                if (q.type === 'visual') {
+                    let img = document.createElement('img');
+                    img.src = q.data.img; img.className = 'visual-img'; img.style.height = '120px';
+                    prompt.appendChild(img);
+                } else {
+                    let btn = document.createElement('div');
+                    btn.className = 'mic-wrapper';
+                    btn.style.borderColor = 'var(--accent)'; btn.style.color = 'var(--accent)'; btn.style.boxShadow = 'none';
+                    btn.innerHTML = '🔊';
+                    btn.onclick = () => this.playAudio();
+                    prompt.appendChild(btn);
+                    setTimeout(() => this.playAudio(), 400);
+                }
+
+                // 选项生成逻辑已内置同音字屏蔽
+                this.setupMCQ('grid-exam', q.data);
+            }
+        };
+
+    </script>
+</body>
+</html>
